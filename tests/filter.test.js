@@ -1,0 +1,171 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+class Element {
+  constructor(tagName, text = '', href = '') {
+    this.tagName = tagName.toUpperCase();
+    this.text = text;
+    this.href = href;
+    this.children = [];
+    this.parentElement = null;
+    this.display = '';
+    this.style = {
+      getPropertyValue: () => this.display,
+      getPropertyPriority: () => '',
+      setProperty: (_name, value) => { this.display = value; },
+      removeProperty: () => { this.display = ''; }
+    };
+  }
+
+  append(...children) {
+    for (const child of children) {
+      child.parentElement = this;
+      this.children.push(child);
+    }
+    return this;
+  }
+
+  get textContent() {
+    return this.text + this.children.map((child) => child.textContent).join('');
+  }
+
+  matches(selector) {
+    return selector.split(',').some((part) => {
+      const name = part.trim().toUpperCase();
+      return name === this.tagName || (name === 'A[HREF]' && this.tagName === 'A' && !!this.href);
+    });
+  }
+
+  querySelectorAll(selector) {
+    const result = [];
+    const visit = (node) => {
+      for (const child of node.children) {
+        if (child.matches(selector)) result.push(child);
+        visit(child);
+      }
+    };
+    visit(this);
+    return result;
+  }
+
+  querySelector(selector) {
+    return this.querySelectorAll(selector)[0] || null;
+  }
+
+  closest(selector) {
+    for (let node = this; node; node = node.parentElement) {
+      if (node.matches(selector)) return node;
+    }
+    return null;
+  }
+}
+
+function story(title, category) {
+  const card = new Element('li');
+  const headline = new Element('h3').append(new Element('a', title, 'https://www.bbc.com/sport/articles/abc'));
+  const metadata = new Element('ul').append(
+    new Element('li').append(new Element('a', category, 'https://www.bbc.com/sport/football'))
+  );
+  card.append(headline, metadata);
+  return { card, metadataLink: metadata.querySelector('a[href]') };
+}
+
+test('hides the whole BBC story using its category and honors both switches', async () => {
+  const women = story("London City's 'bravery' paying off in top three pursuit", "Women's Football");
+  const men = story('Man Utd target Fulham player', 'Premier League');
+  const neutral = story('Rugby League World Cup preview', 'Rugby League');
+  const body = new Element('body').append(
+    new Element('section').append(new Element('ul').append(women.card, men.card, neutral.card))
+  );
+  const html = new Element('html').append(body);
+  const settings = {
+    hideWomen: true,
+    hideMen: false,
+    hiddenSports: [],
+    hideCustom: false,
+    customTerm: ''
+  };
+  let onChanged;
+  const context = {
+    URL,
+    document: { body, documentElement: html, querySelectorAll: (selector) => html.querySelectorAll(selector) },
+    chrome: {
+      storage: {
+        local: { get: async () => ({ ...settings }) },
+        onChanged: { addListener: (listener) => { onChanged = listener; } }
+      }
+    },
+    MutationObserver: class { observe() {} },
+    setTimeout
+  };
+  vm.runInNewContext(fs.readFileSync('matcher.js', 'utf8'), context);
+  vm.runInNewContext(fs.readFileSync('content.js', 'utf8'), context);
+  await new Promise(setImmediate);
+
+  assert.equal(women.card.display, 'none');
+  assert.equal(women.metadataLink.display, '');
+  assert.equal(men.card.display, '');
+  assert.equal(neutral.card.display, '');
+
+  settings.hideWomen = false;
+  settings.hideMen = true;
+  onChanged({ hideWomen: {}, hideMen: {} }, 'local');
+  await new Promise(setImmediate);
+  assert.equal(women.card.display, '');
+  assert.equal(men.card.display, 'none');
+  assert.equal(neutral.card.display, '');
+
+  settings.hideWomen = true;
+  onChanged({ hideWomen: {} }, 'local');
+  await new Promise(setImmediate);
+  assert.equal(women.card.display, 'none');
+  assert.equal(men.card.display, 'none');
+
+  settings.hideWomen = false;
+  settings.hideMen = false;
+  onChanged({ hideWomen: {}, hideMen: {} }, 'local');
+  await new Promise(setImmediate);
+  assert.equal(women.card.display, '');
+  assert.equal(men.card.display, '');
+
+  settings.hiddenSports = ['rugby'];
+  onChanged({ hiddenSports: {} }, 'local');
+  await new Promise(setImmediate);
+  assert.equal(women.card.display, '');
+  assert.equal(men.card.display, '');
+  assert.equal(neutral.card.display, 'none');
+
+  settings.hiddenSports = [];
+  settings.hideCustom = true;
+  settings.customTerm = 'London City';
+  onChanged({ hiddenSports: {}, hideCustom: {}, customTerm: {} }, 'local');
+  await new Promise(setImmediate);
+  assert.equal(women.card.display, 'none');
+  assert.equal(men.card.display, '');
+  assert.equal(neutral.card.display, '');
+
+  delete settings.hideWomen;
+  settings.enabled = true;
+  settings.hideCustom = false;
+  settings.customTerm = '';
+  onChanged({ hideWomen: {}, hideCustom: {}, customTerm: {} }, 'local');
+  await new Promise(setImmediate);
+  assert.equal(women.card.display, '');
+});
+
+test('sport rules are distinct and keep similar sports separate', () => {
+  const context = { URL, decodeURIComponent };
+  vm.runInNewContext(fs.readFileSync('matcher.js', 'utf8'), context);
+  const { sports, classify } = context.sportsFilterMatcher;
+  assert.equal(new Set(sports.map((sport) => sport.id)).size, sports.length);
+  assert(sports.length >= 25);
+  assert(classify('NFL American football').sports.includes('americanFootball'));
+  assert(!classify('NFL American football').sports.includes('soccer'));
+  assert(classify('Field hockey final').sports.includes('fieldHockey'));
+  assert(!classify('Field hockey final').sports.includes('iceHockey'));
+  assert(classify('Wimbledon tennis final').sports.includes('tennis'));
+  assert(classify('Pickleball tournament', '', 'pickleball').custom);
+  assert(!classify('Tennis tournament', '', 'pickleball').custom);
+});

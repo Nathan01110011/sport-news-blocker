@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "Sports Feed Filter",
+  "version": "0.4.0",
+  "description": "Filter sports stories by category, sport, or a custom keyword.",
+  "action": {
+    "default_title": "Sports Feed Filter",
+    "default_popup": "popup.html"
+  },
+  "options_ui": {
+    "page": "popup.html",
+    "open_in_tab": true
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": ["storage"],
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.espn.com/*",
+        "*://*.sportingnews.com/*",
+        "*://*.cbssports.com/*",
+        "*://*.foxsports.com/*",
+        "*://*.nbcsports.com/*",
+        "*://sports.yahoo.com/*",
+        "*://*.si.com/*",
+        "*://*.bleacherreport.com/*",
+        "*://*.theathletic.com/*",
+        "*://*.skysports.com/*",
+        "*://*.bbc.com/sport*",
+        "*://*.bbc.co.uk/sport*"
+      ],
+      "js": ["matcher.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
