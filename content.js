@@ -1,5 +1,6 @@
 (() => {
   const hidden = new Map();
+  const gridOverrides = new Map();
   const headingSelector = 'h1, h2, h3, h4';
   const storySelector = `${headingSelector}, a[href]`;
   let hideWomen = false;
@@ -60,6 +61,52 @@
     hidden.delete(element);
   }
 
+  function restoreGridArea(element) {
+    const previous = gridOverrides.get(element);
+    if (!previous) return;
+    if (previous.value) {
+      element.style.setProperty('grid-area', previous.value, previous.priority);
+    } else {
+      element.style.removeProperty('grid-area');
+    }
+    gridOverrides.delete(element);
+  }
+
+  function reflowBbcGrid(grid) {
+    if (!grid) return;
+    const cards = [...grid.children].filter((item) =>
+      item.querySelector('[data-testid="promo"][type="article"]')
+    );
+    if (!cards.length) return;
+    const slots = [...new Set(getComputedStyle(grid).gridTemplateAreas.match(/\bp\d+\b/g) || [])]
+      .sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+    if (slots[0] !== 'p1') return;
+    if (!cards.some((item) => hidden.has(item))) {
+      for (const item of cards) restoreGridArea(item);
+      return;
+    }
+
+    let position = 0;
+    for (const item of cards) {
+      if (hidden.has(item)) {
+        restoreGridArea(item);
+        continue;
+      }
+      const slot = slots[position++];
+      if (!slot) {
+        restoreGridArea(item);
+        continue;
+      }
+      if (!gridOverrides.has(item)) {
+        gridOverrides.set(item, {
+          value: item.style.getPropertyValue('grid-area'),
+          priority: item.style.getPropertyPriority('grid-area')
+        });
+      }
+      item.style.setProperty('grid-area', slot, 'important');
+    }
+  }
+
   function scan() {
     const matches = new Set();
     if (hasActiveFilter()) {
@@ -82,10 +129,13 @@
       }
     }
 
+    const affectedGrids = new Set([...matches, ...hidden.keys()]
+      .map((element) => element.parentElement).filter(Boolean));
     for (const element of hidden.keys()) {
       if (!matches.has(element)) show(element);
     }
     for (const element of matches) hide(element);
+    for (const grid of affectedGrids) reflowBbcGrid(grid);
   }
 
   function scheduleScan() {

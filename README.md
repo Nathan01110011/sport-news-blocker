@@ -8,6 +8,8 @@ Story text and links are processed locally and are not saved or transmitted. Fil
 
 Men's coverage is often not labeled as such, so the men's switch cannot catch every story. Stories identified only by an athlete's name may also remain visible. Site layouts can change, so some cards may remain visible or be hidden imperfectly.
 
+On BBC Sport's featured grid, visible cards move forward to fill slots left by filtered stories. Turning filters off restores the site's original order and layout.
+
 ## Install locally
 
 1. Open `chrome://extensions` in Chrome.

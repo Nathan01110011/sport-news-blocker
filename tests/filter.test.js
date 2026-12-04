@@ -13,11 +13,18 @@ class Element {
     this.children = [];
     this.parentElement = null;
     this.display = '';
+    this.gridArea = '';
     this.style = {
-      getPropertyValue: () => this.display,
+      getPropertyValue: (name) => name === 'grid-area' ? this.gridArea : this.display,
       getPropertyPriority: () => '',
-      setProperty: (_name, value) => { this.display = value; },
-      removeProperty: () => { this.display = ''; }
+      setProperty: (name, value) => {
+        if (name === 'grid-area') this.gridArea = value;
+        else this.display = value;
+      },
+      removeProperty: (name) => {
+        if (name === 'grid-area') this.gridArea = '';
+        else this.display = '';
+      }
     };
   }
 
@@ -87,15 +94,22 @@ test('hides the full BBC promo card when its headline is a paragraph', async () 
   const women = bbcPromoStory('England unthinkable without 150-cap Bronze', 'England Women');
   const men = bbcPromoStory('Fernandes needs to show calmness', 'Man Utd');
   const wsl = bbcPromoStory('Two WSL players apologise for racist language', 'Netherlands');
-  const body = new Element('body').append(new Element('ul').append(women.card, men.card, wsl.card));
+  const neutral = bbcPromoStory('The quickest FA Cup goal', 'FA Cup');
+  const grid = new Element('ul').append(women.card, men.card, wsl.card, neutral.card);
+  const body = new Element('body').append(grid);
   const html = new Element('html').append(body);
+  const settings = { hideWomen: true };
+  let onChanged;
   const context = {
     URL,
     document: { body, documentElement: html, querySelectorAll: (selector) => html.querySelectorAll(selector) },
     chrome: { storage: {
-      local: { get: async () => ({ hideWomen: true }) },
-      onChanged: { addListener() {} }
+      local: { get: async () => ({ ...settings }) },
+      onChanged: { addListener(listener) { onChanged = listener; } }
     } },
+    getComputedStyle: (element) => ({
+      gridTemplateAreas: element === grid ? '"p1 p2 p3 p4"' : 'none'
+    }),
     MutationObserver: class { observe() {} },
     setTimeout
   };
@@ -105,6 +119,16 @@ test('hides the full BBC promo card when its headline is a paragraph', async () 
   assert.equal(women.card.display, 'none');
   assert.equal(wsl.card.display, 'none');
   assert.equal(men.card.display, '');
+  assert.equal(men.card.gridArea, 'p1');
+  assert.equal(neutral.card.gridArea, 'p2');
+
+  settings.hideWomen = false;
+  onChanged({ hideWomen: {} }, 'local');
+  await new Promise(setImmediate);
+  assert.equal(women.card.display, '');
+  assert.equal(wsl.card.display, '');
+  assert.equal(men.card.gridArea, '');
+  assert.equal(neutral.card.gridArea, '');
 });
 
 function story(title, category) {
