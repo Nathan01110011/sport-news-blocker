@@ -34,10 +34,10 @@
     { id: 'snooker', label: 'Snooker', group: 'Combat & racing', text: /\bsnooker\b/i, path: /(?:\/|[-_])snooker(?:\/|[-_]|$)/i }
   ];
 
-  const womenPattern = /\b(?:women(?:['’]s|s)?|female|girls|wnba|nwsl|pwhl|lpga|wta|uswnt)\b/i;
+  const womenPattern = /\b(?:women(?:['’]s|s)?|female|girls|wnba|nwsl|wsl|pwhl|lpga|wta|uswnt|lionesses)\b/i;
   const menPattern = /\b(?:men(?:['’]s)?|male|boys)\b/i;
   const menLeaguePattern = /\b(?:nba|nfl|mlb|nhl|mls|atp|epl|premier league|la liga|bundesliga|serie a|pga tour)\b/i;
-  const womenPathPattern = /(?:^|[\/_-])(?:women|womens|women-s|wnba|nwsl|pwhl|lpga|wta|uswnt)(?=$|[\/_-])/i;
+  const womenPathPattern = /(?:^|[\/_-])(?:women|womens|women-s|wnba|nwsl|wsl|pwhl|lpga|wta|uswnt)(?=$|[\/_-])/i;
   const menPathPattern = /(?:^|[\/_-])(?:men|mens|men-s|nba|nfl|mlb|nhl|mls|atp|epl)(?=$|[\/_-])/i;
 
   function pathFromUrl(url) {

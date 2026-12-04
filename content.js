@@ -25,6 +25,10 @@
   // Climb past a category's nested list item to the largest container that
   // holds one story. Stop before a section that holds multiple headlines.
   function storyCard(element) {
+    // BBC Sport uses paragraph headlines inside promos instead of heading tags.
+    const promo = element.closest('[data-testid="promo"][type="article"]');
+    if (promo) return promo.closest('li') || promo;
+
     let card;
     for (let parent = element; parent && parent !== document.body; parent = parent.parentElement) {
       const headingCount = parent.querySelectorAll(headingSelector).length;

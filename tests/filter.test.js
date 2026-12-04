@@ -8,6 +8,8 @@ class Element {
     this.tagName = tagName.toUpperCase();
     this.text = text;
     this.href = href;
+    this.testId = '';
+    this.type = '';
     this.children = [];
     this.parentElement = null;
     this.display = '';
@@ -33,6 +35,9 @@ class Element {
 
   matches(selector) {
     return selector.split(',').some((part) => {
+      if (part.trim() === '[data-testid="promo"][type="article"]') {
+        return this.testId === 'promo' && this.type === 'article';
+      }
       const name = part.trim().toUpperCase();
       return name === this.tagName || (name === 'A[HREF]' && this.tagName === 'A' && !!this.href);
     });
@@ -61,6 +66,46 @@ class Element {
     return null;
   }
 }
+
+function bbcPromoStory(title, category) {
+  const card = new Element('li');
+  const promo = new Element('div');
+  promo.testId = 'promo';
+  promo.type = 'article';
+  promo.append(
+    new Element('a', '', 'https://www.bbc.com/sport/football/articles/abc')
+      .append(new Element('p', title)),
+    new Element('ul').append(new Element('li').append(
+      new Element('a', category, 'https://www.bbc.com/sport/football/womens')
+    ))
+  );
+  card.append(promo);
+  return { card, promo };
+}
+
+test('hides the full BBC promo card when its headline is a paragraph', async () => {
+  const women = bbcPromoStory('England unthinkable without 150-cap Bronze', 'England Women');
+  const men = bbcPromoStory('Fernandes needs to show calmness', 'Man Utd');
+  const wsl = bbcPromoStory('Two WSL players apologise for racist language', 'Netherlands');
+  const body = new Element('body').append(new Element('ul').append(women.card, men.card, wsl.card));
+  const html = new Element('html').append(body);
+  const context = {
+    URL,
+    document: { body, documentElement: html, querySelectorAll: (selector) => html.querySelectorAll(selector) },
+    chrome: { storage: {
+      local: { get: async () => ({ hideWomen: true }) },
+      onChanged: { addListener() {} }
+    } },
+    MutationObserver: class { observe() {} },
+    setTimeout
+  };
+  vm.runInNewContext(fs.readFileSync('matcher.js', 'utf8'), context);
+  vm.runInNewContext(fs.readFileSync('content.js', 'utf8'), context);
+  await new Promise(setImmediate);
+  assert.equal(women.card.display, 'none');
+  assert.equal(wsl.card.display, 'none');
+  assert.equal(men.card.display, '');
+});
 
 function story(title, category) {
   const card = new Element('li');
