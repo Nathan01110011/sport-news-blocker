@@ -30,6 +30,10 @@
     const promo = element.closest('[data-testid="promo"]');
     if (promo) return promo.closest('li') || promo;
 
+    // These sites put a story's image, headline and metadata in one tile.
+    const tile = element.closest('.sdc-site-carousel__rail-item, .PagePromo');
+    if (tile) return tile;
+
     let card;
     for (let parent = element; parent && parent !== document.body; parent = parent.parentElement) {
       const headingCount = parent.querySelectorAll(headingSelector).length;
@@ -113,6 +117,7 @@
     const matches = new Set();
     if (hasActiveFilter()) {
       for (const element of document.querySelectorAll(storySelector)) {
+        if (element.closest('nav, header, footer, .quicklinks')) continue;
         if (element.matches('a[href]') && element.closest(headingSelector)) continue;
         const card = storyCard(element);
         if (matches.has(card)) continue;

@@ -10,6 +10,7 @@ class Element {
     this.href = href;
     this.testId = '';
     this.type = '';
+    this.className = '';
     this.children = [];
     this.parentElement = null;
     this.display = '';
@@ -46,6 +47,9 @@ class Element {
       if (part.trim() === '[data-testid="promo"][type="article"]') {
         return this.testId === 'promo' && this.type === 'article';
       }
+      if (part.trim().startsWith('.')) {
+        return this.className.split(/\s+/).includes(part.trim().slice(1));
+      }
       const name = part.trim().toUpperCase();
       return name === this.tagName || (name === 'A[HREF]' && this.tagName === 'A' && !!this.href);
     });
@@ -74,6 +78,62 @@ class Element {
     return null;
   }
 }
+
+test('keeps navigation and quick-link panels intact', async () => {
+  const nav = new Element('nav').append(new Element('a', 'WNBA', 'https://www.espn.com/wnba/'));
+  const links = new Element('article');
+  links.className = 'sub-module quicklinks';
+  links.append(new Element('h3', 'Fantasy'),
+    new Element('a', 'Baseball', 'https://www.espn.com/fantasy/baseball/'),
+    new Element('a', "Women's Basketball", 'https://www.espn.com/fantasy/womens-basketball/'));
+  const body = new Element('body').append(nav, links);
+  const html = new Element('html').append(body);
+  const context = {
+    URL,
+    document: { body, documentElement: html, querySelectorAll: (selector) => html.querySelectorAll(selector) },
+    chrome: { storage: {
+      local: { get: async () => ({ hideWomen: true }) },
+      onChanged: { addListener() {} }
+    } },
+    MutationObserver: class { observe() {} },
+    setTimeout
+  };
+  vm.runInNewContext(fs.readFileSync('matcher.js', 'utf8'), context);
+  vm.runInNewContext(fs.readFileSync('content.js', 'utf8'), context);
+  await new Promise(setImmediate);
+  assert.equal(nav.display, '');
+  assert.equal(nav.querySelector('a[href]').display, '');
+  assert.equal(links.display, '');
+  assert(links.querySelectorAll('a[href]').every((link) => link.display === ''));
+});
+
+test('hides complete Sky and NBC promo tiles', async () => {
+  const sky = new Element('li');
+  sky.className = 'sdc-site-carousel__rail-item';
+  sky.append(new Element('a', "Women's Big Bash Challenger", 'https://www.skysports.com/cricket/video/123'));
+  const nbc = new Element('div');
+  nbc.className = 'PagePromo';
+  nbc.append(new Element('a', '2026 WNBA Offseason Schedule', 'https://www.nbcsports.com/wnba/news/123'));
+  const neutral = new Element('li').append(new Element('a', 'Premier League preview', 'https://www.skysports.com/football/news/123'));
+  const body = new Element('body').append(new Element('section').append(sky, nbc, neutral));
+  const html = new Element('html').append(body);
+  const context = {
+    URL,
+    document: { body, documentElement: html, querySelectorAll: (selector) => html.querySelectorAll(selector) },
+    chrome: { storage: {
+      local: { get: async () => ({ hideWomen: true }) },
+      onChanged: { addListener() {} }
+    } },
+    MutationObserver: class { observe() {} },
+    setTimeout
+  };
+  vm.runInNewContext(fs.readFileSync('matcher.js', 'utf8'), context);
+  vm.runInNewContext(fs.readFileSync('content.js', 'utf8'), context);
+  await new Promise(setImmediate);
+  assert.equal(sky.display, 'none');
+  assert.equal(nbc.display, 'none');
+  assert.equal(neutral.display, '');
+});
 
 function bbcPromoStory(title, category) {
   const card = new Element('li');
