@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Sports Feed Filter",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "description": "Filter sports stories by category, sport, or a custom keyword.",
   "icons": {
     "16": "icons/icon-16.png",
@@ -37,6 +37,7 @@
         "*://*.si.com/*",
         "*://*.bleacherreport.com/*",
         "*://*.theathletic.com/*",
+        "*://www.nytimes.com/athletic/*",
         "*://*.skysports.com/*",
         "*://*.bbc.com/sport*",
         "*://*.bbc.co.uk/sport*"
