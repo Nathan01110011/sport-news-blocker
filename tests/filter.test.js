@@ -42,6 +42,7 @@ class Element {
 
   matches(selector) {
     return selector.split(',').some((part) => {
+      if (part.trim() === '[data-testid="promo"]') return this.testId === 'promo';
       if (part.trim() === '[data-testid="promo"][type="article"]') {
         return this.testId === 'promo' && this.type === 'article';
       }
@@ -96,6 +97,7 @@ test('hides the full BBC promo card when its headline is a paragraph', async () 
   const wsl = bbcPromoStory('Two WSL players apologise for racist language', 'Netherlands');
   const neutral = bbcPromoStory('The quickest FA Cup goal', 'FA Cup');
   const grid = new Element('ul').append(women.card, men.card, wsl.card, neutral.card);
+  grid.children.forEach((card, index) => { card.originalGridArea = `p${index + 1}`; });
   const body = new Element('body').append(grid);
   const html = new Element('html').append(body);
   const settings = { hideWomen: true };
@@ -108,7 +110,8 @@ test('hides the full BBC promo card when its headline is a paragraph', async () 
       onChanged: { addListener(listener) { onChanged = listener; } }
     } },
     getComputedStyle: (element) => ({
-      gridTemplateAreas: element === grid ? '"p1 p2 p3 p4"' : 'none'
+      gridTemplateAreas: element === grid ? '"p1 p2 p3 p4"' : 'none',
+      gridArea: element.originalGridArea || 'auto'
     }),
     MutationObserver: class { observe() {} },
     setTimeout
@@ -129,6 +132,40 @@ test('hides the full BBC promo card when its headline is a paragraph', async () 
   assert.equal(wsl.card.display, '');
   assert.equal(men.card.gridArea, '');
   assert.equal(neutral.card.gridArea, '');
+});
+
+test('BBC reflow preserves slots occupied by other promo types', async () => {
+  const lead = bbcPromoStory('How Brighton-style data helped Swans hire new boss', 'Swansea');
+  lead.promo.type = 'feature';
+  const second = bbcPromoStory('BBC to show Dundee & Aberdeen ties', 'Scottish Cup');
+  const women = bbcPromoStory('Two WSL players apologise', 'Netherlands');
+  const fourth = bbcPromoStory('NI heading in the right direction', 'NI Men');
+  const cards = [lead.card, second.card, women.card, fourth.card];
+  cards.forEach((card, index) => { card.originalGridArea = `p${index + 1}`; });
+  const grid = new Element('ul').append(...cards);
+  const body = new Element('body').append(grid);
+  const html = new Element('html').append(body);
+  const context = {
+    URL,
+    document: { body, documentElement: html, querySelectorAll: (selector) => html.querySelectorAll(selector) },
+    chrome: { storage: {
+      local: { get: async () => ({ hideWomen: true }) },
+      onChanged: { addListener() {} }
+    } },
+    getComputedStyle: (element) => ({
+      gridTemplateAreas: element === grid ? '"p1 p2 p3 p4"' : 'none',
+      gridArea: element.originalGridArea || 'auto'
+    }),
+    MutationObserver: class { observe() {} },
+    setTimeout
+  };
+  vm.runInNewContext(fs.readFileSync('matcher.js', 'utf8'), context);
+  vm.runInNewContext(fs.readFileSync('content.js', 'utf8'), context);
+  await new Promise(setImmediate);
+  assert.equal(women.card.display, 'none');
+  assert.equal(lead.card.gridArea || lead.card.originalGridArea, 'p1');
+  assert.equal(second.card.gridArea, 'p2');
+  assert.equal(fourth.card.gridArea, 'p3');
 });
 
 function story(title, category) {

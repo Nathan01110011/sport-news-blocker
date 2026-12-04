@@ -27,7 +27,7 @@
   // holds one story. Stop before a section that holds multiple headlines.
   function storyCard(element) {
     // BBC Sport uses paragraph headlines inside promos instead of heading tags.
-    const promo = element.closest('[data-testid="promo"][type="article"]');
+    const promo = element.closest('[data-testid="promo"]');
     if (promo) return promo.closest('li') || promo;
 
     let card;
@@ -73,21 +73,22 @@
   }
 
   function reflowBbcGrid(grid) {
-    if (!grid) return;
-    const cards = [...grid.children].filter((item) =>
-      item.querySelector('[data-testid="promo"][type="article"]')
-    );
-    if (!cards.length) return;
+    if (!grid || typeof getComputedStyle !== 'function') return;
     const slots = [...new Set(getComputedStyle(grid).gridTemplateAreas.match(/\bp\d+\b/g) || [])]
       .sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
     if (slots[0] !== 'p1') return;
-    if (!cards.some((item) => hidden.has(item))) {
-      for (const item of cards) restoreGridArea(item);
+    const items = [...grid.children].filter((item) => {
+      const originalArea = gridOverrides.get(item)?.originalArea ||
+        getComputedStyle(item).gridArea;
+      return /^p\d+\b/.test(originalArea);
+    });
+    if (!items.some((item) => hidden.has(item))) {
+      for (const item of items) restoreGridArea(item);
       return;
     }
 
     let position = 0;
-    for (const item of cards) {
+    for (const item of items) {
       if (hidden.has(item)) {
         restoreGridArea(item);
         continue;
@@ -100,7 +101,8 @@
       if (!gridOverrides.has(item)) {
         gridOverrides.set(item, {
           value: item.style.getPropertyValue('grid-area'),
-          priority: item.style.getPropertyPriority('grid-area')
+          priority: item.style.getPropertyPriority('grid-area'),
+          originalArea: getComputedStyle(item).gridArea
         });
       }
       item.style.setProperty('grid-area', slot, 'important');
