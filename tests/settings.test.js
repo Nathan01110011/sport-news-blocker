@@ -63,7 +63,7 @@ test('explicit saved filter choices remain selected', async () => {
   assert.equal(sports.find((input) => input.checked).dataset.sport, 'rugby');
 });
 
-test('settings open for install, update, and browser startup', () => {
+test('settings open only for a fresh install', () => {
   const listeners = {};
   let opened = 0;
   vm.runInNewContext(fs.readFileSync('background.js', 'utf8'), {
@@ -76,13 +76,16 @@ test('settings open for install, update, and browser startup', () => {
   listeners.installed({ reason: 'install' });
   listeners.installed({ reason: 'update' });
   listeners.installed({ reason: 'chrome_update' });
-  listeners.startup();
-  assert.equal(opened, 3);
+  assert.equal(listeners.startup, undefined);
+  assert.equal(opened, 1);
 
   const manifest = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
   assert.equal(manifest.options_ui.page, 'popup.html');
   assert.equal(manifest.options_ui.open_in_tab, true);
   assert.equal(manifest.background.service_worker, 'background.js');
+  for (const icon of [...Object.values(manifest.icons), ...Object.values(manifest.action.default_icon)]) {
+    assert(fs.existsSync(icon), `missing icon: ${icon}`);
+  }
 });
 
 test('men appear before women in the settings markup', () => {
