@@ -183,7 +183,7 @@ test('hides the full BBC promo card when its headline is a paragraph', async () 
   assert.equal(wsl.card.display, 'none');
   assert.equal(men.card.display, '');
   assert.equal(men.card.gridArea, 'p1');
-  assert.equal(neutral.card.gridArea, 'p2');
+  assert.equal(neutral.card.gridArea, '');
 
   settings.hideWomen = false;
   onChanged({ hideWomen: {} }, 'local');
@@ -194,7 +194,7 @@ test('hides the full BBC promo card when its headline is a paragraph', async () 
   assert.equal(neutral.card.gridArea, '');
 });
 
-test('BBC reflow preserves slots occupied by other promo types', async () => {
+test('BBC keeps later slots in place when the lead remains visible', async () => {
   const lead = bbcPromoStory('How Brighton-style data helped Swans hire new boss', 'Swansea');
   lead.promo.type = 'feature';
   const second = bbcPromoStory('BBC to show Dundee & Aberdeen ties', 'Scottish Cup');
@@ -202,7 +202,9 @@ test('BBC reflow preserves slots occupied by other promo types', async () => {
   const fourth = bbcPromoStory('NI heading in the right direction', 'NI Men');
   const cards = [lead.card, second.card, women.card, fourth.card];
   cards.forEach((card, index) => { card.originalGridArea = `p${index + 1}`; });
-  const grid = new Element('ul').append(...cards);
+  const advert = new Element('li');
+  advert.originalGridArea = 'extra';
+  const grid = new Element('ul').append(...cards.slice(0, 3), advert, fourth.card);
   const body = new Element('body').append(grid);
   const html = new Element('html').append(body);
   const context = {
@@ -213,7 +215,7 @@ test('BBC reflow preserves slots occupied by other promo types', async () => {
       onChanged: { addListener() {} }
     } },
     getComputedStyle: (element) => ({
-      gridTemplateAreas: element === grid ? '"p1 p2 p3 p4"' : 'none',
+      gridTemplateAreas: element === grid ? '"p1 p2 p3 extra p4"' : 'none',
       gridArea: element.originalGridArea || 'auto'
     }),
     MutationObserver: class { observe() {} },
@@ -224,8 +226,9 @@ test('BBC reflow preserves slots occupied by other promo types', async () => {
   await new Promise(setImmediate);
   assert.equal(women.card.display, 'none');
   assert.equal(lead.card.gridArea || lead.card.originalGridArea, 'p1');
-  assert.equal(second.card.gridArea, 'p2');
-  assert.equal(fourth.card.gridArea, 'p3');
+  assert.equal(second.card.gridArea, '');
+  assert.equal(fourth.card.gridArea, '');
+  assert.equal(advert.gridArea, '');
 });
 
 function story(title, category) {

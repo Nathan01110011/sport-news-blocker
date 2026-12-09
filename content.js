@@ -86,31 +86,22 @@
         getComputedStyle(item).gridArea;
       return /^p\d+\b/.test(originalArea);
     });
-    if (!items.some((item) => hidden.has(item))) {
-      for (const item of items) restoreGridArea(item);
-      return;
-    }
-
-    let position = 0;
+    const lead = items.find((item) =>
+      (gridOverrides.get(item)?.originalArea || getComputedStyle(item).gridArea) === 'p1'
+    );
+    const replacement = hidden.has(lead) ? items.find((item) => !hidden.has(item)) : null;
     for (const item of items) {
-      if (hidden.has(item)) {
-        restoreGridArea(item);
-        continue;
-      }
-      const slot = slots[position++];
-      if (!slot) {
-        restoreGridArea(item);
-        continue;
-      }
-      if (!gridOverrides.has(item)) {
-        gridOverrides.set(item, {
-          value: item.style.getPropertyValue('grid-area'),
-          priority: item.style.getPropertyPriority('grid-area'),
-          originalArea: getComputedStyle(item).gridArea
-        });
-      }
-      item.style.setProperty('grid-area', slot, 'important');
+      if (item !== replacement) restoreGridArea(item);
     }
+    if (!replacement) return;
+    if (!gridOverrides.has(replacement)) {
+      gridOverrides.set(replacement, {
+        value: replacement.style.getPropertyValue('grid-area'),
+        priority: replacement.style.getPropertyPriority('grid-area'),
+        originalArea: getComputedStyle(replacement).gridArea
+      });
+    }
+    replacement.style.setProperty('grid-area', 'p1', 'important');
   }
 
   function scan() {
